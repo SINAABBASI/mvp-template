@@ -1,0 +1,27 @@
+name: Deploy
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.DROPLET_IP }}
+          username: deploy
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            set -e
+            # App name is derived from the repo name — no editing needed per project,
+            # as long as repo name == folder in /opt/apps == compose service name.
+            APP=${{ github.event.repository.name }}
+            cd /opt/apps/$APP
+            git pull
+            cd /opt/apps
+            # --- Uncomment ONE migrate line if this project uses the shared Postgres ---
+            # docker compose run --rm $APP npm run migrate            # Node / custom
+            # docker compose run --rm $APP npx prisma migrate deploy   # Prisma
+            # docker compose run --rm $APP python manage.py migrate    # Django
+            docker compose up -d --build $APP
